@@ -1,11 +1,11 @@
-// PhotoFit — sab kuch browser mein. Photo server par kabhi nahi jati.
+// PhotoFit — everything in the browser. Photos never go to a server.
 'use strict';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 
 function loadImage(file){return new Promise((res,rej)=>{const img=new Image();const url=URL.createObjectURL(file);
   img.onload=()=>{URL.revokeObjectURL(url);res(img)};img.onerror=rej;img.src=url;});}
 
-// Center-crop karke exact pixel size ka canvas, safed background par
+// Center-crop to an exact pixel-size canvas on a white background
 function drawSized(img,w,h){
   const c=document.createElement('canvas');c.width=w;c.height=h;
   const x=c.getContext('2d');x.fillStyle='#ffffff';x.fillRect(0,0,w,h);
@@ -18,7 +18,7 @@ function drawSized(img,w,h){
 }
 const toBlob=(c,q)=>new Promise(r=>c.toBlob(r,'image/jpeg',q));
 
-// JPEG quality ghata-badha kar exact KB range mein lao (min se kam bhi reject hota hai!)
+// Adjust JPEG quality into the exact KB range (below the minimum is also rejected!)
 async function fitKB(canvas,minKB,maxKB){
   const min=minKB*1024,max=maxKB*1024;
   let c=canvas,best=null;
@@ -26,11 +26,11 @@ async function fitKB(canvas,minKB,maxKB){
     let lo=0.05,hi=1;best=null;
     for(let i=0;i<14;i++){
       const q=(lo+hi)/2,b=await toBlob(c,q);
-      // Range ke andar sabse achhi quality dhundho, pehle milte hi mat ruko
+      // Find the best quality inside the range; do not stop at the first match
       if(b.size>max){hi=q;}else{if(!best||b.size>best.size)best=b;lo=q;}
     }
     if(best)break;
-    // Sabse kam quality par bhi bada hai (bahut noisy photo) — size thoda ghatao
+    // Still too big at lowest quality (very noisy photo) — shrink dimensions a little
     const nc=document.createElement('canvas');
     nc.width=Math.max(60,Math.round(c.width*0.8));nc.height=Math.max(30,Math.round(c.height*0.8));
     const x=nc.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,nc.width,nc.height);
@@ -44,15 +44,15 @@ async function fitKB(canvas,minKB,maxKB){
   if(best.size<min)best=await padJPEG(best,min+512);
   return best;
 }
-// File minimum KB se chhoti reh jaye to JPEG comment jodkar range mein lao (photo waisi ki waisi rehti hai)
+// If the file is below the minimum KB, pad with a JPEG comment (photo stays unchanged)
 async function padJPEG(blob,target){
   const buf=new Uint8Array(await blob.arrayBuffer());
   let need=target-buf.length;if(need<=0)return blob;
   const parts=[buf.slice(0,2)]; // SOI
   while(need>0){
     let seg=Math.min(need,65533);
-    if(need-seg>0&&need-seg<4)seg-=4-(need-seg); // aakhri tukda 4 se chhota na bache, warna JPEG kharab hoga
-    if(seg<4){ // 1-3 byte hi chahiye — comment segment kam se kam 4 ka hota hai, thoda zyada pad karo
+    if(need-seg>0&&need-seg<4)seg-=4-(need-seg); // last piece must not be under 4, or the JPEG will break
+    if(seg<4){ // only 1-3 bytes needed — a comment segment is at least 4, pad a little extra
       const head=new Uint8Array(4);head[0]=0xFF;head[1]=0xFE;head[2]=0;head[3]=2;
       parts.push(head);break;
     }
@@ -73,7 +73,7 @@ function download(blob,name){const a=document.createElement('a');a.href=URL.crea
   a.download=name;document.body.appendChild(a);a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(a.href),10000);}
 
-// ---- Chhota ZIP banane wala (store method, bina library) ----
+// ---- Small ZIP maker (store method, no library) ----
 const CRC=(()=>{const t=[];for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0;}
   return buf=>{let c=0xFFFFFFFF;for(const b of buf)c=t[(c^b)&0xFF]^(c>>>8);return(c^0xFFFFFFFF)>>>0;};})();
 async function makeZip(files){ // [{name,blob}]
@@ -98,7 +98,7 @@ async function makeZip(files){ // [{name,blob}]
   return new Blob([...parts,...central,new Uint8Array(end.buffer)],{type:'application/zip'});
 }
 
-// ---- Slot UI: file choose -> turant process -> status ----
+// ---- Slot UI: choose file -> process instantly -> status ----
 function setupSlot(el,spec,onDone){
   const input=el.querySelector('input[type=file]'),img=el.querySelector('img'),
         st=el.querySelector('.st'),btn=el.querySelector('.pick'),dlOne=el.querySelector('.dl-one'),
@@ -114,34 +114,34 @@ function setupSlot(el,spec,onDone){
       }
     }catch(e){}
     if(file)el._handleFile(file);
-    else{st.textContent='📋 Paste nahi hua — pehle photo copy karo, phir Ctrl+V dabao. Ya Select Photo use karo.';st.className='st bad';}
+    else{st.textContent='📋 Paste did not work — first copy a photo, then press Ctrl+V. Or use Select Photo.';st.className='st bad';}
   });
-  // Har file ka alag download — mobile par ZIP kholna nahi padega
+  // Separate download for every file — no need to open a ZIP on mobile
   if(dlOne)dlOne.addEventListener('click',()=>{if(el._result)download(el._result.blob,el._result.name);});
   input.addEventListener('change',()=>{
-    const file=input.files[0];input.value=''; // wahi file dobara choose karne par bhi chalega
+    const file=input.files[0];input.value=''; // choosing the same file again will still work
     if(file)el._handleFile(file);
   });
   el._handleFile=async(file)=>{
-    // Purana result saaf karo — galti ho to purani photo download na ho jaye
+    // Clear the old result — so an old photo cannot download after an error
     el._result=null;el.classList.remove('filled');
-    if(dlOne){dlOne.disabled=true;dlOne.textContent='⬇️ Ye File Download Karo';}
+    if(dlOne){dlOne.disabled=true;dlOne.textContent='⬇️ Download This File';}
     if(onDone)onDone();
-    st.textContent='Ban raha hai…';st.className='st';
+    st.textContent='Making it…';st.className='st';
     try{
       const r=await process(file,spec);
       img.src=URL.createObjectURL(r.blob);img.style.display='block';
       el.classList.add('filled');
       const inRange=r.kb>=spec.minKB&&r.kb<=spec.maxKB;
-      st.textContent=(inRange?'✅ Ready — ':'⚠️ Size dekho — ')+r.kb.toFixed(1)+' KB ('+spec.w+'×'+spec.h+' px)';
+      st.textContent=(inRange?'✅ Ready — ':'⚠️ Check the size — ')+r.kb.toFixed(1)+' KB ('+spec.w+'×'+spec.h+' px)';
       st.className='st '+(inRange?'ok':'bad');
       el._result={name:spec.file,blob:r.blob,canvas:r.canvas};
-      if(dlOne){dlOne.disabled=false;dlOne.textContent='⬇️ '+spec.file+' Download Karo';}
+      if(dlOne){dlOne.disabled=false;dlOne.textContent='⬇️ Download '+spec.file;}
       if(onDone)onDone();
-    }catch(e){st.textContent='❌ Photo khul nahi payi — JPG ya PNG photo try karo (iPhone ki HEIC photo pehle JPG banao)';st.className='st bad';}
+    }catch(e){st.textContent='❌ Could not open the photo — try a JPG or PNG photo (convert iPhone HEIC photos to JPG first)';st.className='st bad';}
   };
 }
-// Ctrl+V paste: jo slot last chuna tha wahan, warna pehle khaali slot mein
+// Ctrl+V paste: into the last chosen slot, otherwise the first empty slot
 document.addEventListener('paste',e=>{
   const slots=$$('.slot');if(!slots.length)return;
   const f=[...(e.clipboardData?.files||[])].find(x=>x.type.startsWith('image/'));
@@ -155,8 +155,8 @@ function slotHTML(icon,title,desc,accept='image/*'){
   <img alt=""><input type="file" accept="${accept}" hidden>
   <button class="btn pick" type="button">📷 Select Photo</button>
   <button class="btn ghost paste-one" type="button">📋 Paste Photo</button><div class="st"></div>
-  <button class="btn small dl-one" type="button" disabled>⬇️ Ye File Download Karo</button>
-  <div class="dl-hint">📱 Mobile par yehi button dabao — ZIP kholne ki zaroorat nahi</div></div>`;
+  <button class="btn small dl-one" type="button" disabled>⬇️ Download This File</button>
+  <div class="dl-hint">📱 On mobile, tap this button — no need to open a ZIP</div></div>`;
 }
 
 // ================= PAGE: Form Pack (home) =================
@@ -168,12 +168,12 @@ function initPack(){
   const box=$('#pack-slots');if(!box)return;
   box.innerHTML=slotHTML('🧑','Photo','20–50 KB • 200×230 px')
     +slotHTML('✍️','Signature','10–20 KB • 140×60 px')
-    +slotHTML('👍','Angootha (Thumb)','20–50 KB • 240×240 px')
+    +slotHTML('👍','Thumb Impression','20–50 KB • 240×240 px')
     +slotHTML('📝','Declaration','50–100 KB • 800×400 px');
   const specs=[IBPS.photo,IBPS.signature,IBPS.thumb,IBPS.declaration];
   const slots=$$('#pack-slots .slot'),zipBtn=$('#zip-btn');
   const refresh=()=>{const done=slots.filter(s=>s._result).length;
-    zipBtn.disabled=done===0;zipBtn.textContent=done?`📦 Sab Ek Saath ZIP — PC ke liye (${done} file)`:'📦 Sab Ek Saath ZIP — PC ke liye';};
+    zipBtn.disabled=done===0;zipBtn.textContent=done?`📦 All Together as ZIP — for PC (${done} files)`:'📦 All Together as ZIP — for PC';};
   slots.forEach((el,i)=>setupSlot(el,specs[i],refresh));
   zipBtn.addEventListener('click',async()=>{
     const files=slots.filter(s=>s._result).map(s=>s._result);
@@ -190,7 +190,7 @@ const SIG_SPECS={ssc:{w:709,h:236,minKB:10,maxKB:20,file:'ssc-signature.jpg',lab
 function initSignature(){
   const box=$('#sig-slot');if(!box)return;
   const sel=$('#exam-sel');
-  const render=()=>{box.innerHTML=slotHTML('✍️',SIG_SPECS[sel.value].label,'Safed kagaz par kaale pen wala signature best rahega');
+  const render=()=>{box.innerHTML=slotHTML('✍️',SIG_SPECS[sel.value].label,'A signature in black pen on white paper works best');
     setupSlot(box.firstElementChild,SIG_SPECS[sel.value]);};
   sel.addEventListener('change',render);render();
 }
@@ -218,7 +218,7 @@ function initPassport(){
     sheetBtn.disabled=!box.firstElementChild._result;});
   sheetBtn.addEventListener('click',async()=>{
     const r=box.firstElementChild._result;if(!r||!r.canvas)return;
-    // Wahi photo jo ready hui hai — purani photo ki sheet kabhi nahi banegi
+    // The same photo that is ready — a sheet is never made from an old photo
     const lastCanvas=document.createElement('canvas');lastCanvas.width=413;lastCanvas.height=531; // 35x45mm @300dpi
     lastCanvas.getContext('2d').drawImage(r.canvas,0,0,413,531);
     const W=2480,H=3508,c=document.createElement('canvas');c.width=W;c.height=H; // A4 @300dpi
@@ -239,18 +239,18 @@ function initAge(){
   btn.addEventListener('click',()=>{
     const dob=new Date($('#dob').value),cut=new Date($('#cutoff').value||Date.now());
     const out=$('#age-out');
-    if(isNaN(dob)){out.className='result show';out.innerHTML='⚠️ Pehle janm tareekh daalo.';return;}
-    if(isNaN(cut)){out.className='result show';out.innerHTML='⚠️ Cut-off date sahi daalo.';return;}
-    if(cut<dob){out.className='result show';out.innerHTML='⚠️ Cut-off date janm tareekh se pehle ki hai — dono date check karo.';return;}
+    if(isNaN(dob)){out.className='result show';out.innerHTML='⚠️ Please enter your date of birth first.';return;}
+    if(isNaN(cut)){out.className='result show';out.innerHTML='⚠️ Please enter a valid cut-off date.';return;}
+    if(cut<dob){out.className='result show';out.innerHTML='⚠️ The cut-off date is before the date of birth — please check both dates.';return;}
     let y=cut.getFullYear()-dob.getFullYear(),m=cut.getMonth()-dob.getMonth(),d=cut.getDate()-dob.getDate();
     if(d<0){m--;d+=new Date(cut.getFullYear(),cut.getMonth(),0).getDate();}
     if(m<0){y--;m+=12;}
     const min=+($('#min-age').value||0),max=+($('#max-age').value||0);
     let verdict='';
     if(min||max){const ok=(!min||y>=min)&&(!max||y<=max);
-      verdict=`<br>${ok?'✅ <b>Eligible ho</b> is age limit ke hisaab se.':'❌ <b>Eligible nahi</b> is age limit ke hisaab se.'} <small>(Form ka notice pakka check karo — category relaxation alag hota hai.)</small>`;}
+      verdict=`<br>${ok?'✅ <b>You are eligible</b> as per this age limit.':'❌ <b>Not eligible</b> as per this age limit.'} <small>(Always check the form notice — category relaxation is separate.)</small>`;}
     out.className='result show';
-    out.innerHTML=`Cut-off date par umar: <b class="big">${y} saal ${m} mahine ${d} din</b>${verdict}`;
+    out.innerHTML=`Age on the cut-off date: <b class="big">${y} years ${m} months ${d} days</b>${verdict}`;
   });
 }
 document.addEventListener('DOMContentLoaded',()=>{initPack();initSignature();initPAN();initPassport();initAge();});
@@ -277,14 +277,14 @@ function initToolSearch(){
 }
 document.addEventListener('DOMContentLoaded',initToolSearch);
 
-// v6: mobile bottom bar + upar jao button (apna style)
+// v6: mobile bottom bar + back-to-top button (own style)
 document.addEventListener('DOMContentLoaded',()=>{
   const page=(location.pathname.split('/').pop()||'index.html');
   const items=[['index.html','🏠','Home'],['compress-image.html','🗜️','Compress'],['signature-resize.html','✍️','Signature'],['bg-remover.html','✨','BG Remove']];
   const bar=document.createElement('nav');bar.className='bottombar';bar.setAttribute('aria-label','Quick tool');
   bar.innerHTML=items.map(([h,i,t])=>`<a href="${h}" class="${page===h?'on':''}"><b>${i}</b>${t}</a>`).join('');
   document.body.appendChild(bar);
-  const top=document.createElement('button');top.className='to-top';top.textContent='↑';top.setAttribute('aria-label','Upar jao');
+  const top=document.createElement('button');top.className='to-top';top.textContent='↑';top.setAttribute('aria-label','Go to top');
   top.onclick=()=>window.scrollTo({top:0,behavior:'smooth'});document.body.appendChild(top);
   addEventListener('scroll',()=>top.classList.toggle('show',scrollY>650),{passive:true});
 });
