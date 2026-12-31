@@ -251,3 +251,15 @@ function initToolSearch(){
   }));
 }
 document.addEventListener('DOMContentLoaded',initToolSearch);
+
+// v6: mobile bottom bar + upar jao button (apna style)
+document.addEventListener('DOMContentLoaded',()=>{
+  const page=(location.pathname.split('/').pop()||'index.html');
+  const items=[['index.html','🏠','Home'],['compress-image.html','🗜️','Compress'],['signature-resize.html','✍️','Signature'],['bg-remover.html','✨','BG Remove']];
+  const bar=document.createElement('nav');bar.className='bottombar';bar.setAttribute('aria-label','Quick tool');
+  bar.innerHTML=items.map(([h,i,t])=>`<a href="${h}" class="${page===h?'on':''}"><b>${i}</b>${t}</a>`).join('');
+  document.body.appendChild(bar);
+  const top=document.createElement('button');top.className='to-top';top.textContent='↑';top.setAttribute('aria-label','Upar jao');
+  top.onclick=()=>window.scrollTo({top:0,behavior:'smooth'});document.body.appendChild(top);
+  addEventListener('scroll',()=>top.classList.toggle('show',scrollY>650),{passive:true});
+});
