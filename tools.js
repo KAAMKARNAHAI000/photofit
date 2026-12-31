@@ -11,15 +11,26 @@ function canvasOf(img,maxSide){
 function whiteCanvas(img,maxSide){const c=canvasOf(img,maxSide);const x=c.getContext('2d');
   x.globalCompositeOperation='destination-over';x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);return c;}
 const blobOf=(c,type,q)=>new Promise(r=>c.toBlob(r,type,q));
+async function readClipboardImage(){
+  try{
+    if(!navigator.clipboard?.read)return null;
+    for(const item of await navigator.clipboard.read()){
+      const type=item.types.find(t=>t.startsWith('image/'));
+      if(type)return new File([await item.getType(type)],'pasted-photo.'+type.split('/')[1],{type});
+    }
+  }catch(e){}
+  return null;
+}
 
 // Generic single-tool shell: upload -> controls -> result + alag download button
 function toolShell(rootId){
   const root=$t('#'+rootId);if(!root)return null;
   root.innerHTML=`
-  <div class="drop" tabindex="0"><div class="ic">🖼️</div><h4>Photo Choose Karo</h4>
-  <small>ya photo yahan kheench kar chhod do (drag &amp; drop)</small>
+  <div class="drop" tabindex="0"><div class="ic">🖼️</div>
   <input type="file" accept="image/*" hidden>
-  <button class="btn small" type="button">Photo Choose Karo</button></div>
+  <button class="btn select-big" type="button">📷 Select Photo</button>
+  <button class="btn ghost paste-btn" type="button">📋 Paste Photo</button>
+  <div class="drop-hint">ya photo yahan kheench kar chhodo · copy karke Ctrl+V bhi chalega</div></div>
   <div class="tool-body" hidden>
     <div class="prev-row"><figure><img class="prev-orig" alt="Original photo"><figcaption class="orig-info"></figcaption></figure>
     <figure class="fig-out" hidden><div class="checker"><img class="prev-out" alt="Ready photo"></div><figcaption class="out-info"></figcaption></figure></div>
@@ -35,7 +46,8 @@ function toolShell(rootId){
     controls=root.querySelector('.controls'),st=root.querySelector('.tool-st'),
     dl=root.querySelector('.dl-main');
   const api={root,controls,img:null,file:null,result:null,
-    status(msg,cls){st.textContent=msg;st.className='st tool-st '+(cls||'');},
+    status(msg,cls){st.textContent=msg;st.className='st tool-st '+(cls||'');
+      if(body.hidden&&msg)root.querySelector('.drop-hint').textContent=msg;},
     setResult(blob,name,info){
       api.result={blob,name};
       out.src=URL.createObjectURL(blob);figOut.hidden=false;
@@ -46,7 +58,17 @@ function toolShell(rootId){
     onImage:null};
   dl.addEventListener('click',()=>{if(api.result)download(api.result.blob,api.result.name);});
   const pick=()=>input.click();
-  drop.querySelector('button').addEventListener('click',e=>{e.stopPropagation();pick();});
+  drop.querySelector('.select-big').addEventListener('click',e=>{e.stopPropagation();pick();});
+  drop.querySelector('.paste-btn').addEventListener('click',async e=>{
+    e.stopPropagation();
+    const f=await readClipboardImage();
+    if(f)handle(f);
+    else api.status('📋 Paste nahi hua — pehle photo copy karo, phir Ctrl+V dabao. Ya Select Photo use karo.','bad');
+  });
+  document.addEventListener('paste',e=>{
+    const f=[...(e.clipboardData?.files||[])].find(x=>x.type.startsWith('image/'));
+    if(f){e.preventDefault();handle(f);}
+  });
   drop.addEventListener('click',pick);
   drop.addEventListener('dragover',e=>{e.preventDefault();drop.classList.add('over');});
   drop.addEventListener('dragleave',()=>drop.classList.remove('over'));
@@ -60,7 +82,9 @@ function toolShell(rootId){
       orig.src=URL.createObjectURL(file);
       origInfo.textContent=file.name+' — '+fmtKB(file.size/1024)+' • '+api.img.naturalWidth+'×'+api.img.naturalHeight+' px';
       body.hidden=false;api.status('');
+      root.querySelector('.drop-hint').textContent='Dusri photo ke liye phir Select ya Paste karo';
       if(api.onImage)api.onImage(api.img,file);
+      setTimeout(()=>body.scrollIntoView({behavior:'smooth',block:'start'}),350);
     }catch(e){api.status('❌ Photo khul nahi payi — JPG ya PNG photo try karo (iPhone ki HEIC photo pehle JPG banao)','bad');}
   }
   return api;
@@ -122,7 +146,7 @@ function initResize(){
     lock=api.controls.querySelector('.lock'),rfmt=api.controls.querySelector('.rfmt');
   const go=ctlBtn('📐 Resize Karo');api.controls.appendChild(go);
   let ratio=1;
-  api.onImage=img=>{rw.value=img.naturalWidth;rh.value=img.naturalHeight;ratio=img.naturalWidth/img.naturalHeight;};
+  api.onImage=img=>{rw.value=img.naturalWidth;rh.value=img.naturalHeight;ratio=img.naturalWidth/img.naturalHeight;go.click();};
   rw.addEventListener('input',()=>{if(lock.checked&&+rw.value)rh.value=Math.max(1,Math.round(+rw.value/ratio));});
   rh.addEventListener('input',()=>{if(lock.checked&&+rh.value)rw.value=Math.max(1,Math.round(+rh.value*ratio));});
   api.controls.querySelectorAll('[data-p]').forEach(b=>b.addEventListener('click',()=>{
@@ -200,7 +224,7 @@ function initCrop(){
   }));
   api.onImage=(img,file)=>{
     cimg.src=URL.createObjectURL(file);
-    cimg.onload=()=>{rect={x:.1,y:.1,w:.8,h:.8};fitRatio();paint();};
+    cimg.onload=()=>{rect={x:.1,y:.1,w:.8,h:.8};fitRatio();paint();go.click();};
   };
   let drag=null;
   box.addEventListener('pointerdown',e=>{
@@ -261,8 +285,8 @@ function removePlainBG(img,tolerance,feather){
 function initBG(){
   const api=toolShell('bg-tool');if(!api)return;
   api.controls.innerHTML=`
-    <div class="note">💡 <b>Sach baat:</b> AI wala tareeka photo ke andar chalta hai, pehli baar model download hone mein time aur data lagega (lagbhag 40 MB). Plain/safed background wali photo ke liye neeche wala halka tareeka turant kaam karta hai, bina download ke.</div>
-    <label class="fl">Plain background ki safai (tolerance)</label>
+    <div class="note">💡 Photo select karte hi plain background hat jayega. Kisi bhi background ke liye ✨ AI wala button dabao (pehli baar lagbhag 40 MB download).</div>
+    <label class="fl">Safai kitni zyada? (tolerance)</label>
     <input type="range" class="tol" min="5" max="80" value="32">
     <div class="preset-row"></div>`;
   const tol=api.controls.querySelector('.tol'),row=api.controls.querySelector('.preset-row');
@@ -283,6 +307,7 @@ function initBG(){
       '✅ Background hat gaya. Kinare par rang bacha ho to tolerance badha kar phir dabao.');
   });
   tol.addEventListener('change',()=>{if(api.img&&lastCanvas)plainBtn.click();});
+  api.onImage=()=>plainBtn.click();
   whiteBtn.addEventListener('click',async()=>{
     if(!lastCanvas)return;
     const c=document.createElement('canvas');c.width=lastCanvas.width;c.height=lastCanvas.height;

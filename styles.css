@@ -180,3 +180,45 @@ header{box-shadow:0 6px 24px rgba(124,92,214,.06)}
 .exam-row{align-items:center}
 .exam-row a{line-height:1.2}
 @media(max-width:640px){.exam-row a{height:44px}.exam-row span{white-space:nowrap}}
+
+/* v7: straightforward tool page + mobile 99% optimize */
+html,body{overflow-x:clip}
+body{-webkit-tap-highlight-color:transparent}
+a,button,summary,.chip,.preset,.drop,.tcard{touch-action:manipulation}
+img,canvas,video,table{max-width:100%}
+.logo{min-height:44px;display:inline-flex;align-items:center}
+.btn{min-height:52px}
+.btn.small{min-height:48px;padding:12px 24px;font-size:15px}
+.chip{min-height:48px}
+.preset{min-height:48px}
+.exam-row a{min-height:48px}
+.faq summary{min-height:48px;display:flex;align-items:center;padding:4px 0}
+select,input[type=date],input[type=number],input[type=text],input[type=search]{font-size:16px;min-height:52px}
+.tool-hero{padding:30px 6px 4px}
+.tool-hero h1{font-size:clamp(38px,10vw,58px);margin:0 0 8px}
+.tool-hero h1 em{font-size:.52em;display:block;margin-top:4px;letter-spacing:-.3px}
+.tool-sub{color:var(--muted);font-size:16.5px;font-weight:600}
+.tool-panel{margin-top:18px}
+.drop{padding:26px 16px;min-height:0}
+.drop .ic{width:64px;height:64px;font-size:34px}
+.select-big{width:100%;max-width:420px;min-height:60px;font-size:19px;margin-top:16px}
+.paste-btn{width:100%;max-width:420px;min-height:52px;margin-top:10px;font-size:16px}
+.drop-hint{color:var(--muted);font-size:13.5px;font-weight:600;margin-top:12px}
+.slot .pick{width:100%;min-height:56px;font-size:17px}
+.slot .paste-one{width:100%;min-height:48px;margin-top:8px}
+.bottombar a{min-height:52px}
+@media(max-width:640px){
+ .wrap{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+ .bottombar{bottom:calc(10px + env(safe-area-inset-bottom))}
+ .tool-hero{padding:22px 2px 2px}
+ .tool-panel{padding:18px 14px;margin:14px 0 22px;border-radius:24px}
+ .panel{padding:18px 14px}
+ .controls .btn{width:100%;margin:6px 0}
+ .controls .preset-row .btn{width:100%}
+ .prev-row img{max-height:240px}
+ .hero-premium{padding-top:34px}
+ footer{padding-bottom:calc(104px + env(safe-area-inset-bottom))}
+}
+.tool-panel .center .btn,.panel .center .btn{width:100%;max-width:440px;min-height:58px;font-size:17px}
+.tool-panel label.fl{margin:10px 0 4px}
+.tool-panel .row2{gap:10px}

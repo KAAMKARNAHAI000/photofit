@@ -101,13 +101,28 @@ async function makeZip(files){ // [{name,blob}]
 // ---- Slot UI: file choose -> turant process -> status ----
 function setupSlot(el,spec,onDone){
   const input=el.querySelector('input[type=file]'),img=el.querySelector('img'),
-        st=el.querySelector('.st'),btn=el.querySelector('.pick'),dlOne=el.querySelector('.dl-one');
-  btn.addEventListener('click',()=>input.click());
+        st=el.querySelector('.st'),btn=el.querySelector('.pick'),dlOne=el.querySelector('.dl-one'),
+        pasteBtn=el.querySelector('.paste-one');
+  btn.addEventListener('click',()=>{window._pfActiveSlot=el;input.click();});
+  if(pasteBtn)pasteBtn.addEventListener('click',async()=>{
+    window._pfActiveSlot=el;
+    let file=null;
+    try{
+      if(navigator.clipboard?.read)for(const item of await navigator.clipboard.read()){
+        const type=item.types.find(t=>t.startsWith('image/'));
+        if(type){file=new File([await item.getType(type)],'pasted-photo.'+type.split('/')[1],{type});break;}
+      }
+    }catch(e){}
+    if(file)el._handleFile(file);
+    else{st.textContent='📋 Paste nahi hua — pehle photo copy karo, phir Ctrl+V dabao. Ya Select Photo use karo.';st.className='st bad';}
+  });
   // Har file ka alag download — mobile par ZIP kholna nahi padega
   if(dlOne)dlOne.addEventListener('click',()=>{if(el._result)download(el._result.blob,el._result.name);});
-  input.addEventListener('change',async()=>{
+  input.addEventListener('change',()=>{
     const file=input.files[0];input.value=''; // wahi file dobara choose karne par bhi chalega
-    if(!file)return;
+    if(file)el._handleFile(file);
+  });
+  el._handleFile=async(file)=>{
     // Purana result saaf karo — galti ho to purani photo download na ho jaye
     el._result=null;el.classList.remove('filled');
     if(dlOne){dlOne.disabled=true;dlOne.textContent='⬇️ Ye File Download Karo';}
@@ -124,12 +139,22 @@ function setupSlot(el,spec,onDone){
       if(dlOne){dlOne.disabled=false;dlOne.textContent='⬇️ '+spec.file+' Download Karo';}
       if(onDone)onDone();
     }catch(e){st.textContent='❌ Photo khul nahi payi — JPG ya PNG photo try karo (iPhone ki HEIC photo pehle JPG banao)';st.className='st bad';}
-  });
+  };
 }
+// Ctrl+V paste: jo slot last chuna tha wahan, warna pehle khaali slot mein
+document.addEventListener('paste',e=>{
+  const slots=$$('.slot');if(!slots.length)return;
+  const f=[...(e.clipboardData?.files||[])].find(x=>x.type.startsWith('image/'));
+  if(!f)return;
+  const target=(window._pfActiveSlot&&document.contains(window._pfActiveSlot))?window._pfActiveSlot
+    :(slots.find(s=>!s._result)||slots[0]);
+  if(target._handleFile){e.preventDefault();target._handleFile(f);}
+});
 function slotHTML(icon,title,desc,accept='image/*'){
   return `<div class="slot"><div class="ic">${icon}</div><h4>${title}</h4><small>${desc}</small>
   <img alt=""><input type="file" accept="${accept}" hidden>
-  <button class="btn small ghost pick" type="button">Photo Choose Karo</button><div class="st"></div>
+  <button class="btn pick" type="button">📷 Select Photo</button>
+  <button class="btn ghost paste-one" type="button">📋 Paste Photo</button><div class="st"></div>
   <button class="btn small dl-one" type="button" disabled>⬇️ Ye File Download Karo</button>
   <div class="dl-hint">📱 Mobile par yehi button dabao — ZIP kholne ki zaroorat nahi</div></div>`;
 }
