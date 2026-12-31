@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://photofit.rozkhabarai.store/sitemap.xml
