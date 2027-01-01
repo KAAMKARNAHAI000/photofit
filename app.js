@@ -271,9 +271,9 @@ function initToolSearch(){
     });
     if(none)none.hidden=shown>0;
     if(kicker)kicker.textContent=NAMES[cat]||'All Tools';
-    if(title)title.textContent=cat==='all'?'Pick exactly what you need':NAMES[cat];
+    if(title)title.textContent=cat==='all'?'Choose your tool':NAMES[cat];
     if(sub)sub.textContent=cat==='all'&&!q
-      ?'Every tool really works — nothing is here just for show. Search or filter by category.'
+      ?'Search by name, or tap a category. Each tool finishes its job right here on your device.'
       :shown+(shown===1?' tool':' tools')+(cat==='all'?' found':' in '+NAMES[cat])+' — tap any tool to open it.';
     if(showAll)showAll.hidden=!(cat!=='all'||q);
     chips.forEach(x=>x.classList.toggle('on',x.dataset.cat===cat));
