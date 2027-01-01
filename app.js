@@ -280,11 +280,38 @@ document.addEventListener('DOMContentLoaded',initToolSearch);
 // v6: mobile bottom bar + back-to-top button (own style)
 document.addEventListener('DOMContentLoaded',()=>{
   const page=(location.pathname.split('/').pop()||'index.html');
-  const items=[['index.html','🏠','Home'],['compress-image.html','🗜️','Compress'],['signature-resize.html','✍️','Signature'],['bg-remover.html','✨','BG Remove']];
+  const items=[['index.html','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7M6 9.5V20h12V9.5"/></svg>','Home'],['compress-image.html','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4H5a1 1 0 00-1 1v4M15 4h4a1 1 0 011 1v4M9 20H5a1 1 0 01-1-1v-4M15 20h4a1 1 0 001-1v-4"/></svg>','Compress'],['signature-resize.html','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17c3-7 5-10 6-10 1.5 0-1 8 1 8 1.2 0 2.5-4 4-4 1 0 1 2 3 2h4"/><path d="M3 21h18"/></svg>','Signature'],['bg-remover.html','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19L15.5 8.5M17 3l.7 1.8 1.8.7-1.8.7L17 8l-.7-1.8L14.5 5.5l1.8-.7z"/></svg>','BG Remove']];
   const bar=document.createElement('nav');bar.className='bottombar';bar.setAttribute('aria-label','Quick tool');
   bar.innerHTML=items.map(([h,i,t])=>`<a href="${h}" class="${page===h?'on':''}"><b>${i}</b>${t}</a>`).join('');
   document.body.appendChild(bar);
   const top=document.createElement('button');top.className='to-top';top.textContent='↑';top.setAttribute('aria-label','Go to top');
   top.onclick=()=>window.scrollTo({top:0,behavior:'smooth'});document.body.appendChild(top);
   addEventListener('scroll',()=>top.classList.toggle('show',scrollY>650),{passive:true});
+});
+
+// v9: scroll reveal (page generates as you scroll) + counters + category tiles
+document.addEventListener('DOMContentLoaded',()=>{
+  document.querySelectorAll('#tool-grid .tcard').forEach((c,i)=>c.style.setProperty('--i',i%6));
+  const io=('IntersectionObserver' in window)?new IntersectionObserver(es=>{
+    es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}});
+  },{threshold:.08,rootMargin:'0px 0px -6% 0px'}):null;
+  document.querySelectorAll('.reveal:not(.in)').forEach(el=>{ if(io)io.observe(el); else el.classList.add('in'); });
+  // animated counters
+  document.querySelectorAll('[data-count]').forEach(el=>{
+    const end=+el.dataset.count,suf=el.dataset.suffix||'';let t0=null;
+    const step=t=>{ if(!t0)t0=t; const p=Math.min(1,(t-t0)/1100);
+      el.textContent=Math.round(end*(1-Math.pow(1-p,3)))+suf;
+      if(p<1)requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  });
+  // category tiles -> activate matching chip
+  document.querySelectorAll('.cat-tile').forEach(tile=>{
+    tile.addEventListener('click',()=>{
+      const chip=document.querySelector('#cat-chips .chip[data-cat="'+tile.dataset.cat+'"]');
+      if(chip)chip.click();
+    });
+  });
+  const go=document.getElementById('search-go'),inp=document.getElementById('tool-search');
+  if(go&&inp)go.addEventListener('click',()=>{document.getElementById('tools').scrollIntoView({behavior:'smooth'});});
+  if(inp)inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();document.getElementById('tools').scrollIntoView({behavior:'smooth'});}});
 });
