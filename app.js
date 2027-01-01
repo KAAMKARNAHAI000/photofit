@@ -258,22 +258,38 @@ document.addEventListener('DOMContentLoaded',()=>{initPack();initSignature();ini
 // ================= HOME: Tool search + category filter =================
 function initToolSearch(){
   const input=$('#tool-search'),grid=$('#tool-grid');if(!input||!grid)return;
-  const cards=$$('#tool-grid .tcard'),chips=$$('#cat-chips .chip'),none=$('#no-result');
+  const cards=$$('#tool-grid .tcard'),chips=$$('#cat-chips .chip'),tiles=$$('.cat-tile'),none=$('#no-result');
+  const kicker=$('#tools-kicker'),title=$('#tools-title'),sub=$('#tools-sub'),showAll=$('#show-all'),catShowAll=$('#cat-show-all');
+  const NAMES={all:'All Tools',image:'Image Tools',form:'Form Tools',pdf:'PDF Tools',audio:'Audio Tools',video:'Video Tools',utility:'Utilities'};
   let cat='all';
   const apply=()=>{
     const q=input.value.trim().toLowerCase();let shown=0;
     cards.forEach(c=>{
       const okCat=cat==='all'||(c.dataset.cat||'').split(' ').includes(cat);
       const okQ=!q||((c.dataset.search||'')+' '+c.textContent.toLowerCase()).includes(q);
-      const show=okCat&&okQ;c.style.display=show?'':'none';if(show)shown++;
+      const show=okCat&&okQ;c.style.display=show?'':'none';if(show){shown++;c.classList.add('in');}
     });
     if(none)none.hidden=shown>0;
+    if(kicker)kicker.textContent=NAMES[cat]||'All Tools';
+    if(title)title.textContent=cat==='all'?'Pick exactly what you need':NAMES[cat];
+    if(sub)sub.textContent=cat==='all'&&!q
+      ?'Every tool really works — nothing is here just for show. Search or filter by category.'
+      :shown+(shown===1?' tool':' tools')+(cat==='all'?' found':' in '+NAMES[cat])+' — tap any tool to open it.';
+    if(showAll)showAll.hidden=!(cat!=='all'||q);
+    chips.forEach(x=>x.classList.toggle('on',x.dataset.cat===cat));
+    tiles.forEach(t=>{const on=t.dataset.cat===cat;t.classList.toggle('active',on);t.setAttribute('aria-pressed',on?'true':'false');});
+  };
+  const selectCat=(next,scroll)=>{
+    cat=NAMES[next]?next:'all';input.value='';apply();
+    try{history.replaceState(null,'',cat==='all'?'#categories':'#category-'+cat);}catch(e){}
+    if(scroll)document.getElementById('tools').scrollIntoView({behavior:'smooth',block:'start'});
   };
   input.addEventListener('input',apply);
-  chips.forEach(ch=>ch.addEventListener('click',()=>{
-    chips.forEach(x=>x.classList.remove('on'));ch.classList.add('on');cat=ch.dataset.cat;apply();
-    document.getElementById('tools').scrollIntoView({behavior:'smooth',block:'start'});
-  }));
+  chips.forEach(ch=>ch.addEventListener('click',()=>selectCat(ch.dataset.cat,true)));
+  tiles.forEach(t=>t.addEventListener('click',()=>selectCat(t.dataset.cat,true)));
+  [showAll,catShowAll].forEach(b=>{if(b)b.addEventListener('click',()=>selectCat('all',b===showAll));});
+  const fromHash=(location.hash||'').match(/^#category-([a-z]+)$/);
+  if(fromHash&&NAMES[fromHash[1]])selectCat(fromHash[1],false);else apply();
 }
 document.addEventListener('DOMContentLoaded',initToolSearch);
 
@@ -303,13 +319,6 @@ document.addEventListener('DOMContentLoaded',()=>{
       el.textContent=Math.round(end*(1-Math.pow(1-p,3)))+suf;
       if(p<1)requestAnimationFrame(step); };
     requestAnimationFrame(step);
-  });
-  // category tiles -> activate matching chip
-  document.querySelectorAll('.cat-tile').forEach(tile=>{
-    tile.addEventListener('click',()=>{
-      const chip=document.querySelector('#cat-chips .chip[data-cat="'+tile.dataset.cat+'"]');
-      if(chip)chip.click();
-    });
   });
   const go=document.getElementById('search-go'),inp=document.getElementById('tool-search');
   if(go&&inp)go.addEventListener('click',()=>{document.getElementById('tools').scrollIntoView({behavior:'smooth'});});
